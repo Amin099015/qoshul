@@ -1,9 +1,10 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { Link2, Loader2 } from 'lucide-react';
+import { Compass, Link2, Loader2, Store } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { lovable } from '@/integrations/lovable';
+import { demoLogin, type DemoKind } from '@/lib/qoshul/demo';
 
 export const Route = createFileRoute('/auth')({
   validateSearch: (s: Record<string, unknown>): { redirect?: string | undefined } => ({ redirect: typeof s['redirect'] === 'string' && s['redirect'].startsWith('/') && !s['redirect'].startsWith('//') ? s['redirect'] : undefined }),
@@ -18,6 +19,18 @@ function AuthPage() {
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
   const [name, setName] = useState(''); const [repeat, setRepeat] = useState('');
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
+  const [demoBusy, setDemoBusy] = useState<DemoKind | null>(null);
+
+  async function demo(kind: DemoKind) {
+    setDemoBusy(kind); setErr('');
+    try {
+      const r = await demoLogin(kind);
+      if (!r.ok) { setErr(r.error); return; }
+      window.location.assign('/partner');
+    } catch {
+      setErr('Demo giriş alınmadı. Bir az sonra yenidən cəhd et.');
+    } finally { setDemoBusy(null); }
+  }
   async function go() {
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) return;
@@ -75,5 +88,17 @@ function AuthPage() {
       {mode === 'in' && <><Button variant="link" onClick={() => setMode('forgot')}>Şifrəni unutmusan?</Button><Button variant="link" onClick={() => setMode('up')}>Hesabın yoxdur? Qeydiyyatdan keç</Button></>}
       {mode !== 'in' && <Button variant="link" onClick={() => setMode('in')}>Hesabın var? Daxil ol</Button>}
     </div>
+    {mode === 'in' && <>
+      <div className="relative my-5 text-center text-xs uppercase tracking-wide text-muted-foreground before:absolute before:inset-y-0 before:left-0 before:my-auto before:h-px before:w-[36%] before:bg-border after:absolute after:inset-y-0 after:right-0 after:my-auto after:h-px after:w-[36%] after:bg-border">Demo giriş</div>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="outline" className="w-full" disabled={demoBusy !== null} onClick={() => demo('makan')}>
+          {demoBusy === 'makan' ? <Loader2 className="animate-spin" /> : <Store />}<span className="min-w-0 truncate">Məkan partnyoru</span>
+        </Button>
+        <Button variant="outline" className="w-full" disabled={demoBusy !== null} onClick={() => demo('tur')}>
+          {demoBusy === 'tur' ? <Loader2 className="animate-spin" /> : <Compass />}<span className="min-w-0 truncate">Tur partnyoru</span>
+        </Button>
+      </div>
+      <p className="form-hint" style={{ justifyContent: 'center' }}>Demo hesablarla partnyor panelini dərhal sına — qeydiyyat lazım deyil.</p>
+    </>}
   </main></div>;
 }
